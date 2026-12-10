@@ -20,11 +20,14 @@ from pathlib import Path
 JOB = Path(os.environ.get("YUE2JOB_DIR", "/content/yue2job"))
 OUT = JOB / "out"
 STATUS = JOB / "status.json"
-REPO = "goldhub/YuE2-RS-FTW-4.6B"
-GGUFS = {"q8": "YuE2-RS-FTW-4.6B-Q8_0.gguf",    # 4.9 GB, the default
-         "q6": "YuE2-RS-FTW-4.6B-Q6_K.gguf"}    # 3.8 GB; on a T4 each token is 26% slower than Q8_0
-VAE_REPO, VAE_FILE = "goldhub/YuE2-VAE-RS-x3", "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"   # the RS decoder the FTW card recommends
-RUACH_VERSION = os.environ.get("YUE2JOB_RUACH", "2.1.2")
+# Everything comes from one pinned mirror: unmodified copies of goldhub's GGUFs and Ruach Studio's AppImage
+# (sources and licences in the mirror's README).
+MIRROR = os.environ.get("YUE2JOB_MIRROR", "dseditor/yue2-colab-mirror")
+GGUFS = {"q8": "models/YuE2-RS-FTW-4.6B-Q8_0.gguf",    # 4.9 GB, the default
+         "q6": "models/YuE2-RS-FTW-4.6B-Q6_K.gguf"}    # 3.8 GB; on a T4 each token is 26% slower than Q8_0
+VAE_FILE = "vae/YuE2-VAE-RS-x3_v2-F32.gguf"            # the RS decoder the FTW card recommends
+RUACH_VERSION = "2.1.2"
+APPIMAGE = f"engine/RuachStudio-{RUACH_VERSION}-core-x86_64.AppImage"
 RUACH = Path("/content/ruach")
 SYNTH_LOG = JOB / "synth.log"
 STATE = {"stage": "starting", "log": [], "jobs": {}, "done": False, "error": None, "started": time.time()}
@@ -56,12 +59,18 @@ def ruach_engine():
     if synth.is_file():
         log("engine: already unpacked")
         return synth
+    from huggingface_hub import hf_hub_download
+    import hashlib
     RUACH.mkdir(parents=True, exist_ok=True)
-    img = RUACH / "ruach.AppImage"
-    url = (f"https://github.com/igrbible/Ruach_Studio/releases/download/v{RUACH_VERSION}/"
-           f"RuachStudio-{RUACH_VERSION}-core-x86_64.AppImage")
     log(f"engine: downloading Ruach Studio {RUACH_VERSION} AppImage (1.3 GB)", "install")
-    sh(["curl", "-sSfL", "-o", str(img), url])
+    img = Path(hf_hub_download(MIRROR, APPIMAGE, local_dir=str(RUACH)))
+    want = Path(hf_hub_download(MIRROR, APPIMAGE + ".sha256", local_dir=str(RUACH))).read_text().split()[0]
+    h = hashlib.sha256()
+    with open(img, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 24), b""):
+            h.update(chunk)
+    if h.hexdigest() != want:
+        raise RuntimeError(f"AppImage checksum mismatch: {h.hexdigest()} != upstream {want}")
     img.chmod(0o755)
     log("engine: unpacking")
     sh([str(img), "--appimage-extract"], cwd=str(RUACH), stdout=subprocess.DEVNULL)
@@ -74,8 +83,8 @@ def ruach_engine():
 def gguf_models(choice):
     from huggingface_hub import hf_hub_download
     log(f"model: {GGUFS[choice]} + {Path(VAE_FILE).name}", "models")
-    model = hf_hub_download(REPO, GGUFS[choice], local_dir="/content/hf")
-    vae = hf_hub_download(VAE_REPO, VAE_FILE, local_dir="/content/hf")
+    model = hf_hub_download(MIRROR, GGUFS[choice], local_dir="/content/hf")
+    vae = hf_hub_download(MIRROR, VAE_FILE, local_dir="/content/hf")
     return model, vae
 
 

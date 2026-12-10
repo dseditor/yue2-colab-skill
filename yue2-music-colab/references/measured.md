@@ -7,7 +7,7 @@
 
 | 階段 | Q8_0 | Q6_K | ComfyUI int8（對照） |
 |---|---|---|---|
-| 拉 AppImage（1.3 GB）＋拆開 | 48 秒＋38 秒 | 同左 | — |
+| 拉 AppImage（1.3 GB，GitHub release 時代）＋拆開 | 48 秒＋38 秒 | 同左 | — |
 | 載入（LM＋NAR＋VAE） | 15＋11＋7 秒 | 同級 | — |
 | ① 寫譜 | **16.7 ms/token**（60 tok/s） | 17.0 ms | 7.4 tok/s |
 | ② 唱歌（3 路引導） | **19.9 ms/token**（50 tok/s） | 25.1 ms | 5–7 tok/s（2 路） |

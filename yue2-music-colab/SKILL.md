@@ -89,10 +89,14 @@ description: Write and generate full songs (vocals + accompaniment, any language
 |---|---|
 | `manifest 有問題，沒有開機` | 照列出的項目修 manifest（沒段落標記、seed 不是整數…） |
 | `yue-synth saw no CUDA device` | Colab 的驅動不在 `/usr/lib64-nvidia` 了。`ls /usr/lib*/libcuda.so.1` 找到新位置，改 `remote_job.py` 的 `RUACH_LIBRARY_PATH` |
-| `the AppImage holds no build/build/yue-synth` | Ruach Studio 改了 AppImage 的結構，或該版本號已下架。到 https://github.com/igrbible/Ruach_Studio/releases 看最新版號，設 `YUE2JOB_RUACH` 或改 `RUACH_VERSION` |
+| `AppImage checksum mismatch` | 鏡像上的 AppImage 和上游 sha256 對不上，**不要跑**，回報給維護者 |
+| `the AppImage holds no build/build/yue-synth` | 鏡像換了新版 Ruach、結構變了。看 https://huggingface.co/dseditor/yue2-colab-mirror 的 `engine/`，改 `RUACH_VERSION` |
 | `out of memory` | 歌太長：`max_duration` 降到 180 以下，或 `--gpu L4` |
 | 一直讀不到進度 | colab-cli 的連線偶爾會斷，腳本會重試；連續 10 次（約 5 分鐘）才放棄並關機 |
 | 運算單元不到 5 | 腳本不開機，請使用者補點數 |
+
+**下載來源只有一個**：引擎、GGUF、VAE 都從 HF 鏡像 `dseditor/yue2-colab-mirror` 拉（上游原檔，來源與授權寫在鏡像的 README）。
+不依賴 GitHub release 和兩個上游 HF repo 是否還在；HF 的下載數也能看出實際用量。要換來源設 `YUE2JOB_MIRROR`。
 
 **為什麼引擎不自己編**：Ruach Studio 的 Linux AppImage 裡就帶著編好的 yue2.cpp（CUDA 7.5～12.0 全架構，連 glibc 都自帶），
 拆開（`--appimage-extract`，不需要 FUSE）就能直接用，比在 Colab 2 核 CPU 上編譯快得多。
@@ -107,6 +111,6 @@ description: Write and generate full songs (vocals + accompaniment, any language
 
 - `scripts/yue2run.py`：本機端（開機、上傳、輪詢、下載、關機、計時器）
 - `scripts/colab_login.py`：兩段式登入
-- `remote/remote_job.py`：在 Colab 上跑（拉 AppImage 引擎、下載 GGUF、yue-synth、ffmpeg 轉 mp3）
+- `remote/remote_job.py`：在 Colab 上跑（從 HF 鏡像拉 AppImage 引擎＋驗 sha256、下載 GGUF、yue-synth、ffmpeg 轉 mp3）
 - `references/lyrics-guide.md`：怎麼寫 style 和歌詞（**寫歌前必讀**）
 - `references/measured.md`：實測時間與點數

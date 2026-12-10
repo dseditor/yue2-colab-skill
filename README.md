@@ -4,12 +4,18 @@
 
 - 模型：[goldhub/YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)（YuE2 的 38 層版本，人聲＋伴奏，中日英都能唱）
 - 引擎：[Ruach Studio](https://github.com/igrbible/Ruach_Studio) Linux AppImage 裡預先編好的 yue2.cpp（ggml / CUDA）＋ GGUF Q8_0，**不用編譯**
+- 下載來源：全部從 [dseditor/yue2-colab-mirror](https://huggingface.co/dseditor/yue2-colab-mirror) 拉（上游原檔不改一個位元組，來源與授權寫在該 repo 的 README）
 - 預設 GPU：**T4**（Colab 最便宜的卡）。實測 120 秒的歌 197 秒生成完；兩首一批含開機 10 分鐘、約 0.3 運算單元
 
 ## 怎麼用
 
 把 [`INSTALL_FOR_AGENTS.md`](INSTALL_FOR_AGENTS.md) 交給你的 agent，它會照步驟安裝、帶你登入一次 Colab。
 之後只要說「幫我寫一首冬天的抒情歌」，agent 會寫歌詞和 style、送去 Colab、把 mp3 下載回來，然後關掉 GPU。
+
+## 授權
+
+模型權重是 **非商用**（主模型 CC BY-NC-SA 4.0、VAE CC BY-NC 4.0），生成的歌請照上游授權使用。
+引擎 Ruach Studio 是 AGPL-3.0，鏡像放的是官方原版 AppImage，原始碼一併放在 `engine/source/`。
 
 ## 內容
 
