@@ -145,6 +145,23 @@ def watchdog(session):
 
 
 # ---------------------------------------------------------------- manifest
+# Length guard: a max_duration below the lyrics' length cuts the song off before it ends, and the
+# whole take is wasted. 2026-12 a batch on T4 lost every song this way: the agent kept the cap low
+# out of a misplaced fear of OOM (T4 at 210 s peaked at 7.6 GB AR / 4.5 GB NAR / 3.9 GB VAE of 15 GB).
+# Measured pace: 16 sung lines in 4 sections -> 120 s (~7 s per line with intro, gaps and outro).
+SEC_PER_LINE, HEADROOM = 7, 45
+
+
+def sung_lines(lyrics):
+    return sum(1 for ln in lyrics.splitlines() if ln.strip() and not re.fullmatch(r"\s*\[[^\]]*\]\s*", ln))
+
+
+def duration_floor(lyrics):
+    """Smallest safe max_duration: estimated length + headroom, rounded up to 10 s."""
+    need = sung_lines(lyrics) * SEC_PER_LINE + HEADROOM
+    return int(-(-need // 10) * 10)
+
+
 def load_manifest(path):
     path = Path(path).resolve()
     m = json.loads(path.read_text(encoding="utf-8"))
@@ -170,6 +187,14 @@ def load_manifest(path):
             problems.append(f"{jid}：seeds 要是 1–6 個整數")
         if not 10 <= float(j.get("max_duration", 180)) <= 480:
             problems.append(f"{jid}：max_duration 要在 10–480 秒之間")
+        elif str(j.get("lyrics", "")).strip():
+            need = duration_floor(j["lyrics"])
+            if need > 480:
+                problems.append(f"{jid}：歌詞太長（{sung_lines(j['lyrics'])} 行，估計要 {need} 秒），上限 480，請刪段")
+            elif float(j.get("max_duration", 0)) < need:
+                print(f"⏱️ {jid}：max_duration {j.get('max_duration', '未設')} → {need} 秒"
+                      f"（{sung_lines(j['lyrics'])} 行歌詞估 {need - HEADROOM} 秒＋{HEADROOM} 秒緩衝，上限太低會在唱完前被截斷）", flush=True)
+                j["max_duration"] = need
         seen.add(jid)
     if problems:
         sys.exit("manifest 有問題，沒有開機：\n- " + "\n- ".join(problems))

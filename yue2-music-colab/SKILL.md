@@ -49,14 +49,17 @@ description: Write and generate full songs (vocals + accompaniment, any language
          "style": "Mandarin, pop, bright female voice, acoustic guitar, piano, warm, hopeful, 100 BPM",
          "lyrics": "[verse]\n...\n\n[chorus]\n...",
          "seeds": [101, 202],
-         "max_duration": 180
+         "max_duration": 240
        }
      ]
    }
    ```
    - `id`：英數、`-`、`_`。成品檔名＝`<id>_s<seed>.mp3`
    - `seeds`：**每首至少 2 個**（同一首歌不同 seed 準確度差很多，挑一版最好的）。最多 6 個
-   - `max_duration`：上限秒數（10–480），歌詞唱完會自己收尾；預設 180
+   - `max_duration`：上限秒數（10–480）。🚨 **一定要比歌長多 45～60 秒**：上限壓得太低，
+     歌會在唱完之前被硬截斷，整版作廢（曾經一整批歌都因此沒有結尾）。想做 2～2.5 分鐘的歌
+     （5～6 段、22～28 行）就設 **240**。`yue2run.py` 會照歌詞行數估長度（每行約 7 秒＋45 秒緩衝），
+     設太低會自動拉高並印出來；**不要為了怕爆顯存把它壓低**——T4 跑 210 秒的歌，顯存峰值只到一半（見下表）
    - `cfg`／`cfg_lyrics`：音樂與歌詞的雙引導，預設照模型卡 2.4／1.6，通常不用動
    - 頂層 `"weights"`：預設 `auto`＝`q8`（GGUF Q8_0）；`q6` 省 1 GB 下載，但在 T4 上每個 token 反而慢 26%，通常不用
    - 整批一次送：好幾首歌放同一個 manifest，開一次機全部做完
@@ -91,7 +94,8 @@ description: Write and generate full songs (vocals + accompaniment, any language
 | `yue-synth saw no CUDA device` | Colab 的驅動不在 `/usr/lib64-nvidia` 了。`ls /usr/lib*/libcuda.so.1` 找到新位置，改 `remote_job.py` 的 `RUACH_LIBRARY_PATH` |
 | `AppImage checksum mismatch` | 鏡像上的 AppImage 和上游 sha256 對不上，**不要跑**，回報給維護者 |
 | `the AppImage holds no build/build/yue-synth` | 鏡像換了新版 Ruach、結構變了。看 https://huggingface.co/dseditor/yue2-colab-mirror 的 `engine/`，改 `RUACH_VERSION` |
-| `out of memory` | 歌太長：`max_duration` 降到 180 以下，或 `--gpu L4` |
+| `out of memory` | T4 跑 210 秒時顯存峰值只到 7.6／15 GB，240～270 秒應該都安全；真的遇到再把 `max_duration` 降 30 秒，或 `--gpu L4`。**不要預先壓低**（會截斷歌） |
+| 歌唱到一半突然斷掉、沒有結尾 | `max_duration` 比歌詞短。照歌詞行數 ×7 秒＋45 秒重設（腳本也會自動拉高） |
 | 一直讀不到進度 | colab-cli 的連線偶爾會斷，腳本會重試；連續 10 次（約 5 分鐘）才放棄並關機 |
 | 運算單元不到 5 | 腳本不開機，請使用者補點數 |
 
