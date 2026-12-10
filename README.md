@@ -17,7 +17,7 @@
 |---|---|
 | `yue2-music-colab/SKILL.md` | agent 讀的流程說明 |
 | `yue2-music-colab/references/lyrics-guide.md` | style 與歌詞怎麼寫 |
-| `yue2-music-colab/references/measured.md` | T4 實測（yue2.cpp GGUF vs ComfyUI bf16 / int8） |
+| `yue2-music-colab/references/measured.md` | T4 實測（yue2.cpp GGUF，附當初淘汰 ComfyUI 路線的對照數字） |
 | `yue2-music-colab/scripts/yue2run.py` | 本機端：開機、上傳、輪詢、下載、關機、閒置計時器 |
 | `yue2-music-colab/remote/remote_job.py` | Colab 端：拉引擎與模型、生成、轉 mp3 |
 | `install/` | 安裝 uv ＋ google-colab-cli 0.7.4 ＋ Windows 補丁，複製 skill |
@@ -27,4 +27,3 @@
 - 本 repo 的程式：MIT（見 `LICENSE`）
 - **模型權重：CC BY-NC-SA 4.0，只能非商用**
 - 引擎：執行時從 Ruach Studio 官方 release 下載，未隨本 repo 散布。Ruach Studio 為 AGPL-3.0，其中的 yue2.cpp 與 ggml 為 MIT
-- `remote/comfyui-yue2-depth-from-checkpoint.patch`（舊的 ComfyUI 路線用）來自模型作者

@@ -58,7 +58,7 @@ description: Write and generate full songs (vocals + accompaniment, any language
    - `seeds`：**每首至少 2 個**（同一首歌不同 seed 準確度差很多，挑一版最好的）。最多 6 個
    - `max_duration`：上限秒數（10–480），歌詞唱完會自己收尾；預設 180
    - `cfg`／`cfg_lyrics`：音樂與歌詞的雙引導，預設照模型卡 2.4／1.6，通常不用動
-   - 頂層 `"weights"`：預設 `auto`＝`q8`（GGUF Q8_0）；`q6` 省 1 GB；`bf16`／`int8` 是舊的 ComfyUI 路線（慢約 4 倍，只當備援）
+   - 頂層 `"weights"`：預設 `auto`＝`q8`（GGUF Q8_0）；`q6` 省 1 GB 下載，但在 T4 上每個 token 反而慢 26%，通常不用
    - 整批一次送：好幾首歌放同一個 manifest，開一次機全部做完
 4. **送出**：
    ```
@@ -90,7 +90,6 @@ description: Write and generate full songs (vocals + accompaniment, any language
 | `manifest 有問題，沒有開機` | 照列出的項目修 manifest（沒段落標記、seed 不是整數…） |
 | `yue-synth saw no CUDA device` | Colab 的驅動不在 `/usr/lib64-nvidia` 了。`ls /usr/lib*/libcuda.so.1` 找到新位置，改 `remote_job.py` 的 `RUACH_LIBRARY_PATH` |
 | `the AppImage holds no build/build/yue-synth` | Ruach Studio 改了 AppImage 的結構，或該版本號已下架。到 https://github.com/igrbible/Ruach_Studio/releases 看最新版號，設 `YUE2JOB_RUACH` 或改 `RUACH_VERSION` |
-| `the 38-layer depth patch neither applies nor is already present`（只在 bf16/int8 路線） | ComfyUI 上游改了 YuE2 的程式。到模型頁 https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B 看有沒有新版補丁，換掉 `remote/comfyui-yue2-depth-from-checkpoint.patch` |
 | `out of memory` | 歌太長：`max_duration` 降到 180 以下，或 `--gpu L4` |
 | 一直讀不到進度 | colab-cli 的連線偶爾會斷，腳本會重試；連續 10 次（約 5 分鐘）才放棄並關機 |
 | 運算單元不到 5 | 腳本不開機，請使用者補點數 |
@@ -99,8 +98,8 @@ description: Write and generate full songs (vocals + accompaniment, any language
 拆開（`--appimage-extract`，不需要 FUSE）就能直接用，比在 Colab 2 核 CPU 上編譯快得多。
 唯一要補的是 `RUACH_LIBRARY_PATH=/usr/lib64-nvidia`：包裝腳本會刻意丟掉映像外的 `LD_LIBRARY_PATH`，不設就只看得到 CPU。
 
-**為什麼舊路線要補丁**：ComfyUI 內建的 YuE2 節點寫死 28 層，FTW 是 38 層；不打補丁時它**不報錯**、照樣出聲音，
-只是悄悄丟掉 10 層、跑的是另一個網路。補丁由腳本在 Colab 上自動套用；ComfyUI 上游收進去之後會自動略過。
+**為什麼不用 ComfyUI**：2026-12-10 在 T4 上實測，ComfyUI（int8）99 秒的歌要 755 秒，yue2.cpp 快約 4.6 倍，
+主要差在逐 token 生成那兩段：ComfyUI 每個 token 都要經過 Python 排程，GPU 只吃到 40%。數字在 `references/measured.md`。
 
 ---
 
@@ -108,7 +107,6 @@ description: Write and generate full songs (vocals + accompaniment, any language
 
 - `scripts/yue2run.py`：本機端（開機、上傳、輪詢、下載、關機、計時器）
 - `scripts/colab_login.py`：兩段式登入
-- `remote/remote_job.py`：在 Colab 上跑（拉 AppImage 引擎、下載 GGUF、yue-synth、ffmpeg 轉 mp3；舊的 ComfyUI 路線也在）
-- `remote/comfyui-yue2-depth-from-checkpoint.patch`：模型作者提供的 ComfyUI 補丁（只有 bf16/int8 路線用）
+- `remote/remote_job.py`：在 Colab 上跑（拉 AppImage 引擎、下載 GGUF、yue-synth、ffmpeg 轉 mp3）
 - `references/lyrics-guide.md`：怎麼寫 style 和歌詞（**寫歌前必讀**）
 - `references/measured.md`：實測時間與點數

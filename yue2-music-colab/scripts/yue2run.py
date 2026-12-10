@@ -151,8 +151,8 @@ def load_manifest(path):
     songs, seen, problems = m.get("songs") or [], set(), []
     if not songs:
         problems.append("songs 是空的")
-    if m.get("weights", "auto") not in ("auto", "q8", "q6", "bf16", "int8"):
-        problems.append("weights 只能是 auto(=q8)、q8、q6（yue2.cpp），或 bf16、int8（舊的 ComfyUI 路線）")
+    if m.get("weights", "auto") not in ("auto", "q8", "q6"):
+        problems.append("weights 只能是 auto(=q8)、q8 或 q6")
     for j in songs:
         jid = str(j.get("id", ""))
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", jid):
@@ -217,7 +217,6 @@ def skip_finished(m, base, force):
 
 # minutes of GPU time per minute of music with the gguf engine, model loads included.
 # T4 measured 2026-12-10 (Q8_0, 120 s song: 197 s + ~30 s loads); the others are guesses until measured.
-# ComfyUI int8 on T4 was 7.6.
 PACE = {"T4": 2.0, "L4": 1.2, "G4": 0.6, "A100": 0.8, "H100": 0.5}
 
 
@@ -258,7 +257,7 @@ def run(args):
     finished = False
     try:
         remote_exec(session, "import os\nos.makedirs('/content/yue2job', exist_ok=True)\nprint('ok')")
-        for f in ("remote_job.py", "comfyui-yue2-depth-from-checkpoint.patch"):
+        for f in ("remote_job.py",):
             colab("upload", "-s", session, REMOTE / f, f"/content/yue2job/{f}")
         manifest_tmp = Path(tempfile.gettempdir()) / f"{session}_manifest.json"
         manifest_tmp.write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
