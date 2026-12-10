@@ -1,0 +1,78 @@
+diff --git a/comfy/ldm/yue2/model.py b/comfy/ldm/yue2/model.py
+index 5825820..96a7330 100644
+--- a/comfy/ldm/yue2/model.py
++++ b/comfy/ldm/yue2/model.py
+@@ -64,6 +64,10 @@ class YuE2(nn.Module):
+         if frames != yue2_chunks[-1][1]:
+             raise ValueError("YuE2 latent duration must match the seconds output of YuE2 Text Encode.")
+         config = self.config
++        kv_size = 2 * config.num_key_value_heads * config.head_dim
++        if context.shape[-1] != config.num_hidden_layers * kv_size:
++            raise ValueError(f"YuE2 conditioning holds {context.shape[-1] // kv_size} layers, the diffusion model {config.num_hidden_layers}: "
++                             "load the text encoder and the diffusion model from the same checkpoint.")
+         time = self.time_embedder(timestep.to(x.dtype), x.dtype)[:, None]
+         output = torch.empty_like(x)
+         attention = optimized_attention_for_device(x.device)
+diff --git a/comfy/model_detection.py b/comfy/model_detection.py
+index 2c1aead..eabf1da 100644
+--- a/comfy/model_detection.py
++++ b/comfy/model_detection.py
+@@ -1252,7 +1252,7 @@ def detect_unet_config(state_dict, key_prefix, metadata=None):
+         "vae2llm.weight", "llm2vae.weight", "latent_pos_embed.pe",
+         "model.layers.0.self_attn.qkv_proj.weight", "time_embedder.mlp.0.weight",
+     )):
+-        return {"audio_model": "yue2"}
++        return {"audio_model": "yue2", "config": {"num_hidden_layers": count_blocks(state_dict_keys, key_prefix + "model.layers.{}.")}}
+ 
+     if '{}input_blocks.0.0.weight'.format(key_prefix) not in state_dict_keys:
+         return None
+diff --git a/comfy/sd.py b/comfy/sd.py
+index 07f6b00..afe3c47 100644
+--- a/comfy/sd.py
++++ b/comfy/sd.py
+@@ -1919,6 +1919,7 @@ def load_text_encoder_state_dicts(state_dicts=[], embedding_directory=None, clip
+         if clip_type == CLIPType.YUE2 and "yue2_tokenizer_json" in clip_data[0]:
+             tokenizer_data["yue2_tokenizer_json"] = clip_data[0].pop("yue2_tokenizer_json")
+             detect = comfy.text_encoders.hunyuan_video.llama_detect(clip_data[0])
++            detect["num_hidden_layers"] = comfy.text_encoders.yue2.layer_count(clip_data[0])
+             clip_target.clip = comfy.text_encoders.yue2.te(**detect)
+             clip_target.tokenizer = comfy.text_encoders.yue2.YuE2Tokenizer
+         elif clip_type == CLIPType.MINIMAX and "model.audio_decoder.projection.weight" in clip_data[0]:
+diff --git a/comfy/supported_models.py b/comfy/supported_models.py
+index a0822bf..3d3c3e9 100644
+--- a/comfy/supported_models.py
++++ b/comfy/supported_models.py
+@@ -2463,6 +2463,7 @@ class YuE2(supported_models_base.BASE):
+ 
+     def clip_target(self, state_dict={}):
+         detect = comfy.text_encoders.hunyuan_video.llama_detect(state_dict, self.text_encoder_key_prefix[0])
++        detect["num_hidden_layers"] = comfy.text_encoders.yue2.layer_count(state_dict, self.text_encoder_key_prefix[0])
+         return supported_models_base.ClipTarget(comfy.text_encoders.yue2.YuE2Tokenizer, comfy.text_encoders.yue2.te(**detect))
+ 
+ 
+diff --git a/comfy/text_encoders/yue2.py b/comfy/text_encoders/yue2.py
+index de67596..dd1740f 100644
+--- a/comfy/text_encoders/yue2.py
++++ b/comfy/text_encoders/yue2.py
+@@ -285,11 +285,19 @@ class YuE2TEModel(torch.nn.Module):
+         }
+ 
+ 
+-def te(dtype_llama=None, llama_quantization_metadata=None):
++def layer_count(state_dict, prefix=""):
++    """Layers in the checkpoint: 28 for YuE2-3B, more for a model grown in depth."""
++    head = prefix + "model.layers."
++    layers = {int(k[len(head):].split(".", 1)[0]) for k in state_dict if k.startswith(head)}
++    return max(layers) + 1 if layers else None
++
++
++def te(dtype_llama=None, llama_quantization_metadata=None, num_hidden_layers=None):
+     class YuE2TEModel_(YuE2TEModel):
+         def __init__(self, device="cpu", dtype=None, model_options={}):
+             dtype = comfy.model_management.pick_weight_dtype(dtype_llama, dtype, device)
+             if llama_quantization_metadata is not None:
+                 model_options = {**model_options, "quantization_metadata": llama_quantization_metadata}
+-            super().__init__(device=device, dtype=dtype, model_options=model_options)
++            config = None if num_hidden_layers is None else {"num_hidden_layers": num_hidden_layers}
++            super().__init__(device=device, dtype=dtype, model_options=model_options, config=config)
+     return YuE2TEModel_

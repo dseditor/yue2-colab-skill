@@ -1,0 +1,4 @@
+_colabtest/
+__pycache__/
+*.pyc
+*.log
